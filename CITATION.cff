@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+title: "Geometry-Independent Directivity--White-Noise-Gain Ceilings for Spherical-Cap Acoustic Arrays via Exact Matrix-SOS Semidefinite Programming and Lean 4 Verification"
+message: "If you use this software, exact-rational certificates, or Lean 4 formalization, please cite it as below."
+type: software
+authors:
+  - family-names: "Houlberg"
+    given-names: "Anders"
+    orcid: "https://orcid.org/0009-0001-5943-3957"
+    affiliation: "Ainders Math Lab, Copenhagen, Denmark"
+version: "1.0.0"
+date-released: "2026-12-22"
+license: "MIT"
+repository-code: "https://github.com/joangorting/ainders-spherical-cap-beamforming-lean4"
+keywords:
+  - "lean4"
+  - "acoustics"
+  - "beamforming"
+  - "hearing-aids"
+  - "spherical-harmonics"
+  - "semidefinite-programming"
+  - "formal-verification"

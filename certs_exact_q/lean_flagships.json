@@ -1,0 +1,114 @@
+[
+  {
+    "lean_name": "hearing_aid_broadside_30_open",
+    "source_json": "open_30_ka1_N4_g1.json",
+    "kind": "1d",
+    "mode": "open",
+    "ka": [
+      1,
+      1
+    ],
+    "L": 10,
+    "N": 4,
+    "gamma0": [
+      1,
+      1
+    ],
+    "c0": [
+      108253175473,
+      125000000000
+    ],
+    "r_lean": 0.07367408406014643,
+    "rho": 4.384060146415779e-06,
+    "DF_UB": [
+      2711,
+      2000
+    ],
+    "DF_UB_flt": 1.3555,
+    "DI_UB_db": 1.3209952191650434
+  },
+  {
+    "lean_name": "hearing_aid_broadside_30_rigid",
+    "source_json": "rigid_30_ka1_N4_g1.json",
+    "kind": "1d",
+    "mode": "rigid",
+    "ka": [
+      1,
+      1
+    ],
+    "L": 10,
+    "N": 4,
+    "gamma0": [
+      1,
+      1
+    ],
+    "c0": [
+      108253175473,
+      125000000000
+    ],
+    "r_lean": 0.09113831437247367,
+    "rho": 5.314372473667121e-06,
+    "DF_UB": [
+      1686,
+      625
+    ],
+    "DF_UB_flt": 2.6976,
+    "DI_UB_db": 4.309775529446483
+  },
+  {
+    "lean_name": "sphere18_fullsphere_open",
+    "source_json": "open_180_ka2_N18_g4.json",
+    "kind": "1d",
+    "mode": "open",
+    "ka": [
+      2,
+      1
+    ],
+    "L": 12,
+    "N": 18,
+    "gamma0": [
+      4,
+      1
+    ],
+    "c0": [
+      -1,
+      1
+    ],
+    "r_lean": 0.09778499553578415,
+    "rho": 3.775553578415499e-05,
+    "DF_UB": [
+      166187,
+      10000
+    ],
+    "DF_UB_flt": 16.6187,
+    "DI_UB_db": 12.205970480336408
+  },
+  {
+    "lean_name": "hearing_aid_endfire_bte_30_open",
+    "source_json": "lean_end_open_30_ka1_N2_g1.json",
+    "kind": "2d",
+    "mode": "open",
+    "ka": [
+      1,
+      1
+    ],
+    "L": 8,
+    "N": 2,
+    "gamma0": [
+      1,
+      1
+    ],
+    "c0": [
+      433,
+      500
+    ],
+    "r_lean": 0.25308310285758273,
+    "rho": 3.4028575826705284e-06,
+    "DF_UB": [
+      17133,
+      5000
+    ],
+    "DF_UB_flt": 3.4266,
+    "DI_UB_db": 5.348634105484153
+  }
+]

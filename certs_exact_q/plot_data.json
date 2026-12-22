@@ -1,0 +1,105 @@
+{
+  "aperture_sweep": [
+    {
+      "theta0": 15,
+      "open_broad_db": 0.3271,
+      "rigid_broad_db": 2.883,
+      "open_end_db": 4.5594,
+      "rigid_end_db": 5.62
+    },
+    {
+      "theta0": 30,
+      "open_broad_db": 1.3208,
+      "rigid_broad_db": 4.3096,
+      "open_end_db": 6.2723,
+      "rigid_end_db": 6.9539
+    },
+    {
+      "theta0": 45,
+      "open_broad_db": 2.9843,
+      "rigid_broad_db": 6.3129,
+      "open_end_db": 7.2213,
+      "rigid_end_db": 8.2556
+    },
+    {
+      "theta0": 60,
+      "open_broad_db": 5.0824,
+      "rigid_broad_db": 7.2192,
+      "open_end_db": 7.956,
+      "rigid_end_db": 8.7858
+    },
+    {
+      "theta0": 75,
+      "open_broad_db": 6.4016,
+      "rigid_broad_db": 7.6028,
+      "open_end_db": 8.3282,
+      "rigid_end_db": 9.1989
+    },
+    {
+      "theta0": 90,
+      "open_broad_db": 6.8812,
+      "rigid_broad_db": 8.166,
+      "open_end_db": 8.5664,
+      "rigid_end_db": 9.5597
+    },
+    {
+      "theta0": 120,
+      "open_broad_db": 7.9234,
+      "rigid_broad_db": 9.3872,
+      "open_end_db": 8.8355,
+      "rigid_end_db": 9.9302
+    },
+    {
+      "theta0": 150,
+      "open_broad_db": 8.6492,
+      "rigid_broad_db": 9.7874,
+      "open_end_db": 8.8455,
+      "rigid_end_db": 9.9408
+    },
+    {
+      "theta0": 180,
+      "open_broad_db": 8.8455,
+      "rigid_broad_db": 9.9408,
+      "open_end_db": 8.8455,
+      "rigid_end_db": 9.9408
+    }
+  ],
+  "pareto_ha": [
+    {
+      "wng_db": -10,
+      "open_broad_db": 4.4249,
+      "open_end_db": 8.581,
+      "rigid_end_db": 8.9201
+    },
+    {
+      "wng_db": -6,
+      "open_broad_db": 2.767,
+      "open_end_db": 7.6811,
+      "rigid_end_db": 8.4795
+    },
+    {
+      "wng_db": -3,
+      "open_broad_db": 1.9251,
+      "open_end_db": 6.9745,
+      "rigid_end_db": 7.777
+    },
+    {
+      "wng_db": 0,
+      "open_broad_db": 1.3208,
+      "open_end_db": 6.2723,
+      "rigid_end_db": 6.9539
+    },
+    {
+      "wng_db": 3,
+      "open_broad_db": 0.8576,
+      "open_end_db": 5.353,
+      "rigid_end_db": 6.0759
+    },
+    {
+      "wng_db": 5,
+      "open_broad_db": 0.5683,
+      "open_end_db": 3.6139,
+      "rigid_end_db": 5.3321
+    }
+  ]
+}

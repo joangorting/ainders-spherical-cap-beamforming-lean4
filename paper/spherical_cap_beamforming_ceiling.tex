@@ -1,0 +1,424 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array,multirow}
+\usepackage{xcolor,graphicx}
+\usepackage{hyperref}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\DF}{\mathrm{DF}}
+\newcommand{\DI}{\mathrm{DI}}
+\newcommand{\WNG}{\mathrm{WNG}}
+
+\title{\textbf{Geometry-Independent Directivity--White-Noise-Gain Ceilings for Spherical-Cap Acoustic Arrays via Exact Matrix-SOS Semidefinite Programming and Lean~4 Verification}}
+\author{Anders Houlberg\thanks{Research Lead, Ainders Math Lab. AI-assisted mathematical computation, exact-rational certificate engineering, and Lean~4 formalization were employed during development; all formal algebraic proofs are checked by the Lean~4.36.0 kernel conditional on explicit analytic hypotheses, and all exact-rational certificates are checked by archive-read-only 80-digit interval-arithmetic verifiers (\texttt{mpmath} 1.3.0).}\\
+\small Ainders Math Lab --- Acoustics \& Array Signal Processing}
+\date{December 22, 2026}
+
+\emergencystretch=1.5em
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Compact acoustic sensor and transducer arrays---such as hearing-aid microphone arrays mounted on a partial spherical cap of a listener's head, or multi-driver spherical loudspeaker enclosures---face a fundamental physical trade-off between diffuse-field Directivity Factor ($\DF$) and robustness to sensor self-noise measured by White-Noise Gain ($\WNG$). While optimal beamforming weights for a \emph{fixed} array geometry are classically determined by quadratically constrained quadratic programming (QCQP), we found no prior work providing rigorous, geometry-independent upper bounds on the maximum achievable directivity over \emph{all} possible placements of $N$ sensors on a spherical cap $S^2(\theta_0)$ of radius $a$ at wavenumber $k$ under a robustness floor $\WNG \ge \gamma_0$.
+
+We establish a universal dual-kernel ceiling theorem (Theorem~\ref{thm:dual_kernel}) and prove finite-order strong duality with a Schur-complement moment relaxation over probability measures on $S^2(\theta_0)$ (Proposition~\ref{prop:strong_duality}). By casting the dual residual supremum into a well-conditioned $3\times 3$ Matrix-Luk\'acs sum-of-squares (SOS) program for on-axis broadside steering ($\psi=0^\circ$) and a 2D Matrix-Putinar SOS program in exact rational $y$-even spherical harmonics for endfire steering ($\psi=90^\circ$), we eliminate the numerical $1/|b_\ell|^2$ blowup of primal moment formulations. To handle both open (free-field) and rigid-baffle (head-shadow) spheres rigorously without heuristic truncation, we prove a five-line elementary analytic bound on the rigid-sphere spherical-Hankel modal tail via Rayleigh's positive-term identity (Theorem~\ref{thm:rigid_tail}).
+
+Across 20 primary acoustic regimes (plus 6 exact-$\Q$ full-sphere comparators and 1 archived Lean endfire instance, 27 certificates in total), our exact-$\Q$ certificates achieve zero polynomial residual in $\Q[\xi]$ or $\Q[t_x,\xi]$, strict rational $LDL^\top$ positive definiteness, and pass a read-only zero-generator 80-digit outward-rounded interval-arithmetic (\texttt{mpmath.iv}) verifier with $0/54{,}000$ feasible Monte Carlo violations. Four flagship regimes are verified inside Lean~4.36.0 + Mathlib directly through \texttt{dual\_kernel\_df\_ceiling} using pure kernel \texttt{decide} (zero \texttt{sorry}, zero \texttt{native\_decide}, strictly \texttt{\{propext, Classical.choice, Quot.sound\}}), conditional on explicit analytic hypotheses (Jacobi--Anger modal enclosures, modal tail bound, truncated Parseval lower bound, and cap cosine containment), with the modal enclosures, tail bounds, and cap cosines independently checked in 80-digit \texttt{mpmath.iv}. Physically, our bounds certify near-exact global optimality ($\le 0.0011\text{ dB}$ / $0.025\%$ validated gap) for open-sphere 2-microphone $30^\circ$-cap endfire placement ($ka=1, \gamma_0=1$), prove an endfire-over-broadside advantage of at least $+4.73\text{ dB}$ (open) and $+2.628\text{ dB}$ (rigid head) at $\theta_0=30^\circ, ka=1, N=4$, tighten exact-$\Q$ full-sphere ceilings by up to $8.54\text{ dB}$, and quantify the omnidirectional steerability trade-off of 18-driver Tammes spherical packings across $ka \in \{1,2,4\}$.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+In miniature wearable acoustics (head-mounted and behind-the-ear hearing-aid arrays) and directional multi-driver spherical loudspeaker enclosures, designers must simultaneously choose transducer \emph{locations} $\hat{r}_1,\dots,\hat{r}_N$ on a constrained surface aperture $K \subset S^2$ and complex beamforming \emph{weights} $w \in \C^N$ to maximize diffuse-field noise rejection ($\DF$) while maintaining adequate White-Noise Gain ($\WNG \ge \gamma_0$) against microphone self-noise and transducer mismatch \cite{cox1987,elko2004,rafaely2019,benesty2018}. By linear acoustic reciprocity, the same spatial transfer-function expansion and diffuse-field Gram matrix govern both omnidirectional pressure-microphone arrays in receive mode and monopole-equivalent spherical loudspeaker arrays in transmit mode (with transducer-efficiency regularization playing the role of $\WNG$).
+
+For a \emph{fixed} sensor geometry $\{\hat{r}_j\}_{j=1}^N$, optimal weights follow immediately from diagonally loaded superdirective beamforming (Cox et al.\ \cite{cox1987}) or second-order cone programming (SOCP) \cite{yan2011}. In contrast, optimizing jointly over sensor positions $\{\hat{r}_j\} \subset S^2(\theta_0)$ is strongly non-convex, and classical theoretical ceilings---such as the full-sphere modal bound $\DF \le (L+1)^2$ for spherical-harmonic order $L$ \cite{rafaely2019}---ignore partial-cap geometry, electrical aperture $ka$, sensor count $N$, and the $\WNG$ floor $\gamma_0$; conversely, the classical free-field endfire superdirective limit $\DF \to N^2$ as $kd \to 0$ (e.g., $6.02\text{ dB}$ for $N=2$ and $12.04\text{ dB}$ for $N=4$) applies only to vanishing $\WNG$ ($\gamma_0 \to 0$) and ignores rigid-sphere scattering. In electromagnetic antenna theory, convex physical bounds on $D/Q$ for continuous surface currents have been studied extensively by Gustafsson, Capek, and collaborators \cite{gustafsson2015,gustafsson2020}, but those formulations bound electromagnetic stored energy $Q$ rather than scalar acoustic diffuse-field coherence and discrete $N$-sensor $\WNG$. In a literature search conducted on December 22, 2026 across OpenAlex, arXiv, aiXiv, and the Palomar Registry (querying spherical-cap acoustic beamforming directivity--WNG upper bounds, geometry-independent array SDP ceilings, and formal spherical-array bounds), we found no prior work deriving geometry-independent exact-rational or formally verified SDP ceilings for $\DF_{\max}(N, S^2(\theta_0), ka, \hat{u}_0, \gamma_0)$.
+
+Note on physical scaling: for a human head modeled as a sphere of radius $a \approx 9\text{ cm}$, $ka=1$ corresponds to $f \approx 600\text{ Hz}$ and $ka=2$ to $f \approx 1.2\text{ kHz}$; a cap half-angle $\theta_0 = 30^\circ$ has transverse chord $2a\sin 30^\circ = a \approx 9\text{ cm}$ (representative of a conformal head-worn array spanning one side of the head, whereas opposite ears are separated by $2a \approx 18\text{ cm}$), whereas an ultra-compact single behind-the-ear (BTE) shell spans $\theta_0 \approx 5^\circ\text{--}15^\circ$ (chord $1.5\text{--}4.7\text{ cm}$, with the $15^\circ$ upper end included in Figure~\ref{fig:curves}(a)).
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{Universal Dual-Kernel Ceiling \& Finite-Order Strong Duality (Section~\ref{sec:theory}):} We derive an elementary, geometry-independent upper bound on $\DF(w)$ over all $N$-sensor placements in any compact aperture $K \subset S^2$ (Theorem~\ref{thm:dual_kernel}), prove finite-order strong duality with a Schur-complement moment relaxation over probability measures $\nu \in \mathcal{P}(K)$ via Slater's condition (Proposition~\ref{prop:strong_duality}), and characterize its $\kappa = N/\gamma_0$ scaling invariance.
+  \item \textbf{Elementary Analytic Tail Bounds for Open and Rigid Spheres (Section~\ref{sec:tails}):} We prove an explicit, zero-heuristic closed-form upper bound on the rigid-sphere spherical-Hankel tail $\sum_{\ell>L}(2\ell+1)|b_\ell^{\mathrm{rigid}}(ka)|$ in five elementary lines via Rayleigh's positive-term identity (Theorem~\ref{thm:rigid_tail}), complementing the classical open-sphere Bessel tail.
+  \item \textbf{Well-Conditioned Exact-$\Q$ Matrix-Luk\'acs \& Matrix-Putinar Certificates (Section~\ref{sec:sos}):} By reformulating the dual $L^\infty$ residual bound as a $3\times 3$ Hermitian/symmetric polynomial matrix SOS constraint in exact rational harmonics $U_{\ell m}(x,z)$ and well-conditioned cap coordinates $(t_x,\xi)$, we avoid $1/|b_\ell|^2$ numerical blowup and generate 27 exact-$\Q$ certificates (20 primary regimes, 6 full-sphere comparators, and 1 archived Lean endfire instance) with zero polynomial residual in $\Q[\xi]$ or $\Q[t_x,\xi]$, strict rational $LDL^\top$ positive definiteness, and read-only 80-digit outward-rounded \texttt{mpmath.iv} verification.
+  \item \textbf{Pure-Kernel Lean~4.36.0 Formalization (Section~\ref{sec:lean}):} We formalize the finite-mode algebraic core of Theorem~\ref{thm:dual_kernel}, matrix-SOS and Gershgorin soundness, the termwise and finite-sum Rayleigh ratio inequalities of Theorem~\ref{thm:rigid_tail}, and four concrete flagship ceiling theorems invoking \texttt{dual\_kernel\_df\_ceiling} directly in Lean~4.36.0 + Mathlib via pure kernel \texttt{decide} (zero \texttt{sorry}, zero \texttt{native\_decide}, strictly \texttt{\{propext, Classical.choice, Quot.sound\}}), conditional on explicit analytic hypotheses externally checked in 80-digit \texttt{mpmath.iv}.
+  \item \textbf{Acoustic Design Laws \& 18-Driver Tammes Comparison (Section~\ref{sec:results}):} Combining 80-digit interval-validated physical arrays with our certified ceilings, we prove an endfire-over-broadside advantage of at least $+4.73\text{ dB}$ (open) and $+2.628\text{ dB}$ (rigid head) at $\theta_0=30^\circ, ka=1, N=4$, certify near-exact global optimality ($\le 0.0011\text{ dB}$ / $0.025\%$ validated gap) for azimuthally opposite open-sphere 2-mic $30^\circ$-cap endfire placement ($ka=1, \gamma_0=1$), and benchmark an 18-point Tammes packing across all four $N=18$ regimes ($ka \in \{1,2,4\}$, open and rigid).
+\end{enumerate}
+
+\section{Acoustic Model and Moment-SDP Relaxation}
+\label{sec:theory}
+
+Let $a > 0$ be the sphere radius, $k = 2\pi f / c_0 > 0$ the acoustic wavenumber, and $x := ka > 0$ the dimensionless electrical size. Consider $N \ge 1$ omnidirectional pressure sensors located at arbitrary unit directions $\hat{r}_1, \dots, \hat{r}_N \in K \subseteq S^2$, where $K = S^2(\theta_0) := \{\hat{r} = (x_1, x_2, x_3) \in S^2 : x_3 \ge \cos\theta_0\}$ is the closed spherical cap of half-angle $\theta_0 \in (0, \pi]$.
+
+For a unit-amplitude plane wave arriving from direction $\hat{u} \in S^2$, the acoustic pressure transfer function at sensor $j$ has the Jacobi--Anger expansion \cite{rafaely2019}
+\begin{equation}
+  d_j(\hat{u}) = d_{\hat{u}}(\hat{r}_j) = \sum_{\ell=0}^{\infty} (2\ell+1) i^\ell b_\ell(ka)\, P_\ell(\hat{r}_j \cdot \hat{u}),
+  \label{eq:steering}
+\end{equation}
+where $P_\ell$ is the degree-$\ell$ Legendre polynomial ($P_\ell(1)=1$) and the radial modal weight $b_\ell(x)$ is:
+\begin{itemize}
+  \item \textbf{Open sphere (free-field):} $b_\ell^{\mathrm{open}}(x) = j_\ell(x)$, the spherical Bessel function of the first kind;
+  \item \textbf{Rigid sphere (acoustic baffle, $e^{+i\omega t}$ convention):}
+    $b_\ell^{\mathrm{rigid}}(x) = j_\ell(x) - \frac{j_\ell'(x)}{h_\ell^{(2)\prime}(x)} h_\ell^{(2)}(x) = \frac{-i}{x^2 h_\ell^{(2)\prime}(x)}$,
+    where $h_\ell^{(2)}(x) = j_\ell(x) - i y_\ell(x)$ and the identity follows from the Wronskian $j_\ell y_\ell' - j_\ell' y_\ell = 1/x^2$.
+\end{itemize}
+
+Given complex beamformer weights $w \in \C^N$ and target look direction $\hat{u}_0 \in S^2$, the far-field beampattern is $B(\hat{u}) = w^H d(\hat{u}) = \sum_{j=1}^N \overline{w_j}\, d_{\hat{u}}(\hat{r}_j)$. Under distortionless response $B(\hat{u}_0) = 1$, the White-Noise Gain and diffuse-field Directivity Factor are
+\begin{equation}
+  \WNG(w) = \frac{|w^H d(\hat{u}_0)|^2}{\|w\|_2^2} = \frac{1}{\|w\|_2^2}, \qquad
+  \DF(w) = \frac{|w^H d(\hat{u}_0)|^2}{\frac{1}{4\pi}\int_{S^2} |B(\hat{u})|^2\,d\Omega(\hat{u})} = \frac{1}{w^H \Gamma(\hat{r}_1,\dots,\hat{r}_N) w},
+\end{equation}
+where $\Gamma_{jk} = \sum_{\ell=0}^\infty (2\ell+1)|b_\ell(ka)|^2 P_\ell(\hat{r}_j\cdot\hat{r}_k)$ (reducing to $\operatorname{sinc}(k\|a\hat{r}_j - a\hat{r}_k\|)$ in free field). We seek a rigorous upper bound on
+\begin{equation}
+  \DF_{\max}(N, K, ka, \hat{u}_0, \gamma_0) := \sup_{\hat{r}_1,\dots,\hat{r}_N \in K}\; \sup_{\substack{w \in \C^N \\ w^H d(\hat{u}_0)=1,\; \|w\|_2^2 \le 1/\gamma_0}} \DF(w).
+  \label{eq:problem}
+\end{equation}
+
+\paragraph{Finite-Order Schur-Complement Moment Relaxation.}
+Let $\{\tilde{Y}_{\ell m}\}$ be spherical harmonics orthonormal with respect to normalized surface measure $d\Omega/(4\pi)$, so that $(2\ell+1)P_\ell(\hat{r}\cdot\hat{u}) = \sum_{m=-\ell}^\ell \overline{\tilde{Y}_{\ell m}(\hat{r})}\tilde{Y}_{\ell m}(\hat{u})$. Define the infinite modal array coefficient sequence $v_{\ell m} := \sum_{j=1}^N \overline{w_j}\,\overline{\tilde{Y}_{\ell m}(\hat{r}_j)}$ ($\ell \ge 0$, $|m| \le \ell$). For any truncation order $L \ge 0$, let $\phi_L(\hat{r}) = (\overline{\tilde{Y}_{\ell m}(\hat{r})})_{\ell \le L, m} \in \C^{(L+1)^2}$ be the finite-dimensional feature vector, $v = (v_{\ell m})_{\ell \le L, m} = \sum_{j=1}^N \overline{w_j}\phi_L(\hat{r}_j) \in \C^{(L+1)^2}$ its degree-$L$ truncation, and $\nu = \frac{1}{N}\sum_{j=1}^N \delta_{\hat{r}_j} \in \mathcal{P}(K)$. Parseval's identity yields $P_{\mathrm{diff}} := w^H\Gamma w = \sum_{\ell=0}^\infty \sum_{m=-\ell}^\ell |b_\ell(ka)|^2 |v_{\ell m}|^2 \ge \sum_{\ell \le L, m} |b_\ell(ka)|^2 |v_{\ell m}|^2$, and the finite-dimensional empirical lifting satisfies
+\begin{equation}
+\begin{aligned}
+  \begin{pmatrix} N/\gamma_0 & v^H \\ v & M_L(\nu) \end{pmatrix}
+  &\succeq \begin{pmatrix} N\|w\|_2^2 & v^H \\ v & M_L(\nu) \end{pmatrix}
+  = \frac{1}{N}\sum_{j=1}^N \begin{pmatrix} N w_j \\ \phi_L(\hat{r}_j) \end{pmatrix}\begin{pmatrix} N w_j \\ \phi_L(\hat{r}_j) \end{pmatrix}^H \succeq 0, \\
+  M_L(\nu) &= \int_K \phi_L(\hat{r})\phi_L(\hat{r})^H\,d\nu(\hat{r}) \in \C^{(L+1)^2 \times (L+1)^2}.
+\end{aligned}
+  \label{eq:schur}
+\end{equation}
+Every degree-$L$ moment matrix $M_L(\nu)$ is finite-dimensional and well-defined for all $\nu \in \mathcal{P}(K)$ (avoiding the divergence $\sum_{\ell=0}^\infty (2\ell+1)=\infty$ of an un-truncated feature vector). Relaxing $\nu$ to $\mathcal{P}(K)$ yields a convex moment-SDP relaxation depending on $(N,\gamma_0)$ solely through $\kappa := N/\gamma_0$, while Theorem~\ref{thm:dual_kernel} below bounds the full infinite-order physical problem directly on $L^2(S^2)$.
+
+\begin{theorem}[Universal Dual-Kernel Geometry-Independent Ceiling]
+\label{thm:dual_kernel}
+Let $K \subseteq S^2$, $\hat{u}_0 \in S^2$, $N \ge 1$, $\gamma_0 > 0$, and $\kappa = N/\gamma_0$. Let $q \in L^2(S^2, d\Omega/(4\pi))$ be any nonzero square-integrable dual kernel with $\|q\|_{L^2}^2 := \frac{1}{4\pi}\int_{S^2}|q(\hat{u})|^2\,d\Omega(\hat{u}) > 0$, and define its acoustic projection
+\begin{equation}
+  h_q(\hat{r}) := \frac{1}{4\pi}\int_{S^2} q(\hat{u})\, d_{\hat{u}}(\hat{r})\, d\Omega(\hat{u}).
+\end{equation}
+Suppose $R \ge \sup_{\hat{r}\in K} |d_{\hat{u}_0}(\hat{r}) - h_q(\hat{r})|$ and $s_{\mathrm{ub}} \ge \sqrt{\kappa}$ satisfy $1 - s_{\mathrm{ub}} R > 0$. Then for every placement $\hat{r}_1,\dots,\hat{r}_N \in K$ and every $w \in \C^N$ with $w^H d(\hat{u}_0) = 1$ and $\WNG(w) \ge \gamma_0$,
+\begin{equation}
+  P_{\mathrm{diff}} = w^H \Gamma(\hat{r}_1,\dots,\hat{r}_N) w \ge \frac{(1 - s_{\mathrm{ub}} R)^2}{\|q\|_{L^2}^2},
+  \qquad\text{and hence}\qquad
+  \DF(w) \le \frac{\|q\|_{L^2}^2}{(1 - s_{\mathrm{ub}} R)^2}.
+  \label{eq:dual_ceiling}
+\end{equation}
+\end{theorem}
+\begin{proof}
+Write $1 = w^H d(\hat{u}_0) = w^H(d(\hat{u}_0) - h_q) + w^H h_q$, where $(h_q)_j := h_q(\hat{r}_j)$. By Cauchy--Schwarz on $\C^N$,
+\[
+  |w^H(d(\hat{u}_0) - h_q)| \le \|w\|_2 \sqrt{\sum_{j=1}^N |d_{\hat{u}_0}(\hat{r}_j) - h_q(\hat{r}_j)|^2}
+  \le \frac{1}{\sqrt{\gamma_0}} \sqrt{N}\, R \le s_{\mathrm{ub}} R.
+\]
+By linearity and Cauchy--Schwarz on $L^2(S^2, d\Omega/(4\pi))$,
+\[
+  |w^H h_q| = \left|\frac{1}{4\pi}\int_{S^2} q(\hat{u})\, B(\hat{u})\,d\Omega(\hat{u})\right| \le \|q\|_{L^2} \sqrt{P_{\mathrm{diff}}}.
+\]
+The triangle inequality yields $1 \le s_{\mathrm{ub}} R + \|q\|_{L^2}\sqrt{P_{\mathrm{diff}}}$, and rearranging with $1 - s_{\mathrm{ub}} R > 0$ gives \eqref{eq:dual_ceiling}.
+\end{proof}
+
+\begin{proposition}[Finite-Order Strong Duality]
+\label{prop:strong_duality}
+Fix any truncation order $L \ge 0$ and nonempty spherical cap $K = S^2(\theta_0)$ ($\theta_0 \in (0,\pi]$), and define $\alpha_{\ell m}(\hat{u}_0) := i^\ell b_\ell(ka)\tilde{Y}_{\ell m}(\hat{u}_0)$ ($\ell \le L$) and $\beta_L := \overline{\alpha_L(\hat{u}_0)} \in \C^{(L+1)^2}$, so that $\sum_{\ell \le L, m} \alpha_{\ell m}(\hat{u}_0) v_{\ell m} = \beta_L^H v$ and $\beta_L^H \phi_L(\hat{r}) = d_{\hat{u}_0}^{(L)}(\hat{r})$. Let $P_{\mathrm{primal}}^{(L)}$ denote the infimum of $\|D_b v\|_2^2 := \sum_{\ell \le L, m} |b_\ell(ka)|^2 |v_{\ell m}|^2$ over $(v,\nu) \in \C^{(L+1)^2} \times \mathcal{P}(K)$ satisfying $\beta_L^H v = 1$ and the truncated $(L+1)^2$-mode lifting \eqref{eq:schur}. Whenever $\kappa \max_{\hat{r}\in K} |d_{\hat{u}_0}^{(L)}(\hat{r})|^2 > 1$, strong duality holds:
+\begin{equation}
+  P_{\mathrm{primal}}^{(L)} = \sup_{\substack{q \in \mathcal{H}_L \setminus \{0\} \\ 1 - \sqrt{\kappa}\,R_L(q) > 0}} \frac{(1 - \sqrt{\kappa}\,R_L(q))^2}{\|q\|_{L^2}^2},
+\end{equation}
+where $\mathcal{H}_L := \mathrm{span}\{\tilde{Y}_{\ell m} : \ell \le L\}$ and $R_L(q) := \sup_{\hat{r} \in K} |d_{\hat{u}_0}^{(L)}(\hat{r}) - h_q(\hat{r})|$.
+\end{proposition}
+\begin{proof}
+Since $K$ is compact and $\phi_L : K \to \C^{(L+1)^2}$ is continuous, the moment set $\mathcal{M}_L(K) := \{M_L(\nu) : \nu \in \mathcal{P}(K)\}$ is compact and convex in finite-dimensional Hermitian matrix space. Pick $\hat{r}^* \in \arg\max_{\hat{r}\in K}|d_{\hat{u}_0}^{(L)}(\hat{r})|$ and define the mixture $\nu_\varepsilon := (1-\varepsilon)\delta_{\hat{r}^*} + \varepsilon\nu_{\mathrm{unif}}$ ($\varepsilon \in (0,1)$), where $\nu_{\mathrm{unif}}$ is the normalized surface measure on $K$. Because spherical harmonics of degree $\le L$ are linearly independent on any open cap, $M_L(\nu_{\mathrm{unif}}) \succ 0$ and hence $M_L(\nu_\varepsilon) \succ 0$. Moreover, $\beta_L^H M_L(\nu_\varepsilon)\beta_L \ge (1-\varepsilon)|d_{\hat{u}_0}^{(L)}(\hat{r}^*)|^2 > 1/\kappa$ for sufficiently small $\varepsilon > 0$. Setting $v_0 := M_L(\nu_\varepsilon)\beta_L / (\beta_L^H M_L(\nu_\varepsilon)\beta_L)$ satisfies $\beta_L^H v_0 = 1$ and $v_0^H M_L(\nu_\varepsilon)^{-1} v_0 = 1 / (\beta_L^H M_L(\nu_\varepsilon)\beta_L) < \kappa$, establishing strict primal feasibility (Slater's condition).
+
+Define $D_b := \mathrm{diag}(i^\ell b_\ell(ka))$ so that $\|D_b v\|_2^2 = \sum_{\ell \le L, m}|b_\ell(ka)|^2|v_{\ell m}|^2$ and, for $q = \sum c_{\ell m}\overline{\tilde{Y}_{\ell m}} \in \mathcal{H}_L$, we have $c^\top D_b \phi_L(\hat{r}) = h_q(\hat{r})$ and $\|q\|_{L^2} = \|c\|_2$. The PSD lifting \eqref{eq:schur} holds if and only if $v \in \operatorname{ran}(M_L(\nu))$ with $v^H M_L(\nu)^\dagger v \le \kappa$, equivalently $v = M_L(\nu)^{1/2} u$ for some $u \in \C^{(L+1)^2}$ with $\|u\|_2 \le \sqrt{\kappa}$ (well-defined even when $M_L(\nu)$ is singular, such as rank-1 Dirac measures). Introducing the Fenchel representation $\|D_b v\|_2 = \sup_{\|c\|_2 \le 1} \operatorname{Re}(c^\top D_b v) = \sup_{\|c\|_2 \le 1} \operatorname{Re}((D_b^H \overline{c})^H v)$ and dualizing $\beta_L^H v = 1$ by $\lambda \in \C$, Slater's condition and compactness of the lifted feasible set $\{(v,M_L(\nu)) : \text{\eqref{eq:schur} holds},\; \nu \in \mathcal{P}(K)\}$ justify strong conic duality and minimax interchange:
+\[
+  \sqrt{P_{\mathrm{primal}}^{(L)}} = \sup_{\|c\|_2 \le 1,\; \lambda \in \C} \inf_{\nu \in \mathcal{P}(K)} \inf_{\|u\|_2 \le \sqrt{\kappa}} \operatorname{Re}\bigl(\lambda - e^H M_L(\nu)^{1/2} u\bigr),
+  \qquad e := \overline{\lambda}\beta_L - D_b^H \overline{c}.
+\]
+For fixed $(c,\lambda,\nu)$, the inner infimum over $\|u\|_2 \le \sqrt{\kappa}$ equals $\operatorname{Re}(\lambda) - \sqrt{\kappa}\,\|M_L(\nu)^{1/2} e\|_2 = \operatorname{Re}(\lambda) - \sqrt{\kappa}\,\sqrt{e^H M_L(\nu) e}$. Since $e^H \phi_L(\hat{r}) = \lambda d_{\hat{u}_0}^{(L)}(\hat{r}) - h_q(\hat{r})$, minimizing over $\nu \in \mathcal{P}(K)$ achieves $\sup_{\nu} \sqrt{e^H M_L(\nu) e} = \sup_{\hat{r}\in K}|\lambda d_{\hat{u}_0}^{(L)}(\hat{r}) - h_q(\hat{r})|$ at an extreme point $\delta_{\hat{r}}$. For $\lambda = 0$ the objective is nonpositive, whereas for $\lambda \neq 0$ rotating $(c,\lambda) \mapsto (e^{-i\arg\lambda}c, |\lambda|)$ preserves the residual supremum while replacing $\operatorname{Re}(\lambda)$ by $|\lambda| \ge \operatorname{Re}(\lambda)$, so it suffices to take $\lambda > 0$; setting $\tilde{q} := q/\lambda$ (so $\|\tilde{q}\|_{L^2} = \|c\|_2/\lambda \le 1/\lambda$) yields $\sup_{\tilde{q} \neq 0}(1 - \sqrt{\kappa}\,R_L(\tilde{q}))/\|\tilde{q}\|_{L^2}$, and squaring on the positive branch $1 - \sqrt{\kappa}\,R_L(\tilde{q}) > 0$ gives the stated supremum.
+\end{proof}
+
+\begin{remark}[Finite-$N$ Realizability in the Truncated Model]
+Because \eqref{eq:schur} relaxes empirical measures $\frac{1}{N}\sum_{j=1}^N \delta_{\hat{r}_j}$ to arbitrary probability measures $\nu \in \mathcal{P}(K)$, the truncated order-$L$ optimum $P_{\mathrm{primal}}^{(L)}$ is attained within the \emph{truncated degree-$L$ acoustic model} whenever an optimal measure $\nu^*$ is realizable as an $N$-point empirical measure (supported on at most $N$ points with weights in $\frac{1}{N}\Z_{\ge 0}$), or---when $\nu^*$ is a single uniform ring on an on-axis cap---whenever $N > 2L$ (so $N$ equally spaced ring points reproduce all harmonic moments up to degree $2L$). When $L$ is chosen large enough that the modal tail $\varepsilon_L(ka)$ is negligible (here $\varepsilon_L \le 3.1\times 10^{-9}$ across all $L \ge 10$ broadside/full-sphere regimes and $\varepsilon_L \le 3.6\times 10^{-5}$ across all $L=8$ endfire regimes), truncated-model attainment empirically tracks physical attainment whenever sufficient $\WNG$ slack is present (as seen in the $0.001\text{--}0.02\text{ dB}$ gaps of Table~\ref{tab:bench}), whereas for small $L$ the truncated model can strictly exceed physical directivity.
+\end{remark}
+
+\section{Closed-Form Analytic Harmonic Tail Bounds}
+\label{sec:tails}
+
+For a finite-order dual kernel $q(\hat{u})$ supported on spherical harmonics of degree $\ell \le L$, the residual decomposes into a degree-$L$ polynomial part and an infinite modal tail:
+\begin{equation}
+  d_{\hat{u}_0}(\hat{r}) - h_q(\hat{r}) = e_L(\hat{r}) + \sum_{\ell=L+1}^{\infty} (2\ell+1) i^\ell b_\ell(ka) P_\ell(\hat{r}\cdot\hat{u}_0).
+\end{equation}
+Because $|P_\ell(t)| \le 1$ for all $t \in [-1,1]$, any explicit bound $\varepsilon_L(ka) \ge \sum_{\ell=L+1}^\infty (2\ell+1)|b_\ell(ka)|$ rigorously absorbs the entire infinite tail, while external modal-enclosure errors $|b_\ell(ka) - \hat{b}_\ell| \le \delta_{b,\ell}$ contribute an explicit rational perturbation $\delta_{\mathrm{coeff}}$, yielding $R_{\mathrm{tot}} = \sup_{\hat{r}\in K}|\hat{e}_L(\hat{r})| + \varepsilon_L(ka) + \delta_{\mathrm{coeff}}$.
+
+\begin{proposition}[Open-Sphere Bessel Tail]
+\label{prop:open_tail}
+For all $x = ka > 0$ and integer $L \ge 0$ with $x < 2L+3$,
+\begin{equation}
+  \sum_{\ell=L+1}^\infty (2\ell+1)|j_\ell(x)| \le \frac{x^{L+1}}{(2L+1)!!\,(1 - x/(2L+3))} =: \varepsilon_L^{\mathrm{open}}(x).
+\end{equation}
+\end{proposition}
+\begin{proof}
+From Poisson's integral $j_\ell(x) = \frac{x^\ell}{2^{\ell+1}\ell!}\int_{-1}^1(1-t^2)^\ell\cos(xt)\,dt$, we have $|j_\ell(x)| \le \frac{x^\ell}{(2\ell+1)!!}$, hence $(2\ell+1)|j_\ell(x)| \le \frac{x^\ell}{(2\ell-1)!!}$. For $\ell \ge L+1$, successive terms decay by at most $x/(2L+3) < 1$, and summing the geometric series yields $\varepsilon_L^{\mathrm{open}}(x)$.
+\end{proof}
+
+\begin{theorem}[Elementary Rigid-Sphere Rayleigh Tail Bound]
+\label{thm:rigid_tail}
+For all $x = ka > 0$ and every integer $L \ge 1$ satisfying $x < 2L+3$ and
+$\alpha_{L,x} := 1 - \frac{3 x^2}{2(L+1)(L+2)} > 0$,
+\begin{equation}
+  \sum_{\ell=L+1}^{\infty} (2\ell+1)|b_\ell^{\mathrm{rigid}}(x)|
+  = \sum_{\ell=L+1}^{\infty} \frac{2\ell+1}{x^2 |h_\ell^{(2)\prime}(x)|}
+  \le \frac{2}{\alpha_{L,x}}\,\varepsilon_L^{\mathrm{open}}(x) =: \varepsilon_L^{\mathrm{rigid}}(x).
+\end{equation}
+\end{theorem}
+\begin{proof}
+By Rayleigh's positive-term identity (Abramowitz \& Stegun 10.1.27; DLMF 10.49.18), for every $x > 0$ and $\ell \ge 0$,
+\[
+  |h_\ell^{(2)}(x)|^2 = \frac{1}{x^2}\sum_{k=0}^{\ell} t_k(\ell), \qquad
+  t_k(\ell) := \frac{(2\ell-k)!(2\ell-2k)!}{k!\,[(\ell-k)!]^2\,(2x)^{2\ell-2k}} > 0.
+\]
+For every $\ell \ge 1$ and $0 \le k \le \ell-1$, the termwise ratio satisfies
+\[
+  \frac{t_k(\ell-1)}{t_k(\ell)}
+  = \frac{2x^2(\ell-k)}{(2\ell-k)(2\ell-1-k)(2\ell-2k-1)}
+  \le \frac{2x^2}{\ell(\ell+1)},
+\]
+because $2\ell-k \ge \ell+1$, $2\ell-1-k \ge \ell$, and $2\ell-2k-1 \ge \ell-k$. Summing over $k=0,\dots,\ell-1$ and retaining $t_\ell(\ell) > 0$ gives $|h_{\ell-1}^{(2)}(x)|^2 \le \frac{2x^2}{\ell(\ell+1)}|h_\ell^{(2)}(x)|^2$. Using the exact derivative recurrence $h_\ell^{(2)\prime}(x) = h_{\ell-1}^{(2)}(x) - \frac{\ell+1}{x}h_\ell^{(2)}(x)$ and the reverse triangle inequality,
+\[
+  |h_\ell^{(2)\prime}(x)| \ge \left(\frac{\ell+1}{x} - \sqrt{\frac{2x^2}{\ell(\ell+1)}}\right)|h_\ell^{(2)}(x)|
+  \ge \frac{\ell+1}{x}\left(1 - \frac{3 x^2}{2\ell(\ell+1)}\right)|h_\ell^{(2)}(x)|,
+\]
+since $\sqrt{2} < 3/2$ and $\sqrt{\ell(\ell+1)} \ge \ell$, whence $\sqrt{\frac{2x^2}{\ell(\ell+1)}} < \frac{3x}{2\ell} = \frac{\ell+1}{x}\cdot\frac{3x^2}{2\ell(\ell+1)}$. Finally, keeping only the $k=0$ term of Rayleigh's sum gives $|h_\ell^{(2)}(x)| > \frac{(2\ell)!}{2^\ell \ell!\, x^{\ell+1}} = \frac{(2\ell-1)!!}{x^{\ell+1}}$, so for every $\ell \ge L+1$,
+\[
+  |b_\ell^{\mathrm{rigid}}(x)| = \frac{1}{x^2|h_\ell^{(2)\prime}(x)|}
+  \le \frac{1}{\alpha_{L,x}\,(\ell+1)}\,\frac{x^\ell}{(2\ell-1)!!}
+  \le \frac{2}{\alpha_{L,x}}\,\frac{x^\ell}{(2\ell+1)!!}.
+\]
+Multiplying by $2\ell+1$ and summing over $\ell \ge L+1$ identically to Proposition~\ref{prop:open_tail} completes the proof.
+\end{proof}
+
+At $ka=1, L=10$, Theorem~\ref{thm:rigid_tail} certifies $\varepsilon_{10}^{\mathrm{rigid}}(1) \le 1.54 \times 10^{-10}$; at $ka=2, L=12$, $\varepsilon_{12}^{\mathrm{rigid}}(2) \le 2.32 \times 10^{-9}$.
+
+\section{Matrix-SOS Dual Formulation and Exact-$\Q$ Certification}
+\label{sec:sos}
+
+Writing $q(\hat{u}) = \sum_{\ell \le L, m} c_{\ell m}\,\overline{\tilde{Y}_{\ell m}(\hat{u})}$ with $s := s_{\mathrm{ub}}$ and homogenizing via $\tau := 1/(1 - sR) > 0$, $\tilde{c} := \tau c$, and $\tilde{r} := \tau r$, we generate near-optimal dual candidates $(c, r)$ via the convex quadratic SDP
+\begin{equation}
+  \min_{\tau \ge 0,\; \tilde{r} \ge 0,\; \tilde{c}} \; \|\tilde{q}\|_{L^2}^2
+  \quad\text{s.t.}\quad
+  \tau(1 - s\varepsilon_L) - s\tilde{r} = 1, \qquad
+  \begin{pmatrix} \tilde{r} & \tilde{e}_R(\hat{r}) & \tilde{e}_I(\hat{r}) \\ \tilde{e}_R(\hat{r}) & \tilde{r} & 0 \\ \tilde{e}_I(\hat{r}) & 0 & \tilde{r} \end{pmatrix} \succeq 0 \quad \forall \hat{r} \in S^2(\theta_0),
+  \label{eq:matrix_sos}
+\end{equation}
+where $\tilde{e}_R + i\tilde{e}_I$ is the degree-$L$ residual polynomial evaluated at the rational modal midpoints $\hat{b}_\ell$, and the $3\times 3$ Schur complement certifies $\tilde{e}_R^2 + \tilde{e}_I^2 \le \tilde{r}^2$ linearly in $(\tau,\tilde{c},\tilde{r})$ with polynomial degree only $L$ (not $2L$).
+
+\paragraph{1D Broadside ($\hat{u}_0 = \hat{e}_z$, Matrix-Luk\'acs).}
+By $SO(2)$-invariance around $\hat{e}_z$, only $m=0$ modes survive: we parameterize $q(\hat{u}) = \sum_{\ell=0}^L (2\ell+1) c_\ell P_\ell(\hat{u}\cdot\hat{e}_z)$ with exact squared norm $\|q\|_{L^2}^2 = \sum_{\ell=0}^L (2\ell+1)|c_\ell|^2$, and $S^2(\theta_0)$ collapses to $z \in [c_0,1]$ ($c_0 \le \cos\theta_0$ rational: exact $1/2, 0, -1$ for $\theta_0 \in \{60^\circ, 90^\circ, 180^\circ\}$, and $4c_0^2 \le 3$ plus 80-digit \texttt{mpmath.iv.cos} for $30^\circ$). Mapping $z = \frac{1+c_0}{2} + \frac{1-c_0}{2}\xi$ ($\xi \in [-1,1]$), for even $L=2d_0$ the $3\times 3$ polynomial matrix $M(\xi)$ is certified PSD on $[-1,1]$ by the exact Matrix-Luk\'acs representation $M(\xi) = S_0(\xi) + (1-\xi^2)S_1(\xi)$, with Chebyshev-basis Gram matrices $G_0 \in \Q^{3(d_0+1)\times 3(d_0+1)}$ and $G_1 \in \Q^{3 d_0\times 3 d_0}$.
+
+\paragraph{2D Endfire ($\hat{u}_0 = \hat{e}_x$, Matrix-Putinar in Rational Harmonics).}
+For endfire steering ($\psi=90^\circ$), reflection symmetry $y \mapsto -y$ reduces $S^2(\theta_0)$ to the 2D circular-segment disk $D(c_0) = \{(x,z) : 1-x^2-z^2 \ge 0,\; z \ge c_0\}$. To eliminate all irrational harmonic normalizations, we expand in the exact rational-coefficient $y$-even spherical harmonics
+\[
+  U_{\ell m}(x,z) := P_\ell^{(m)}(z)\,\operatorname{Re}((x+iy)^m)\big|_{y^2 = 1-x^2-z^2} \in \Q[x,z],
+  \qquad
+  \nu_{\ell m} := \frac{(\ell+m)!}{(\ell-m)!(2\ell+1)}\cdot \begin{cases} 1, & m=0, \\ \frac{1}{2}, & m \ge 1. \end{cases}
+\]
+Parameterizing $q(\hat{u}) = \sum_{\ell=0}^L \sum_{m=0}^\ell \frac{c_{\ell m}}{\nu_{\ell m}} U_{\ell m}(u_x, u_z)$ yields exact squared norm $\|q\|_{L^2}^2 = \sum_{\ell,m} |c_{\ell m}|^2/\nu_{\ell m}$. Transforming to well-conditioned affine cap coordinates $(t_x, \xi)$ with $x = s_x t_x$ and $z = \frac{1+c_0}{2}+\frac{1-c_0}{2}\xi$, we use a fixed-degree Matrix-Putinar preordering SOS certificate (sufficient condition) $M(t_x,\xi) = S_0 + W_1 S_1 + (1+\xi) S_2 + (1+\xi) W_1 S_3 \succeq 0$ via four exact rational Gram matrices $G_0,\dots,G_3 \succ 0$ of polynomial half-degrees $d_0=\lfloor L/2\rfloor$, $d_1=\lfloor(L-2)/2\rfloor$, $d_2=\lfloor(L-1)/2\rfloor$, $d_3=\lfloor(L-3)/2\rfloor$, where $W_1(t_x,\xi) = 1 - s_x^2 t_x^2 - (\frac{1+c_0}{2}+\frac{1-c_0}{2}\xi)^2 = y^2 \ge 0$.
+
+\paragraph{Zero-Residual Exact-$\Q$ Certification \& Read-Only Verification.}
+For every regime we: (i) compute high-precision rational modal midpoints $\hat{b}_\ell \in \Q[i]$ with conservative padding radii $\delta_{b,\ell}$ (which are then independently verified to strictly enclose the true spherical-Bessel/Hankel values via exact finite sums in 80-digit outward-rounded interval arithmetic, \texttt{mpmath.iv} with \texttt{mp.mp.dps = mp.iv.dps = 80} and exact binary-mantissa conversion to \texttt{Fraction}, avoiding any nearest-rounding loss) (after solving \eqref{eq:matrix_sos} and fixing exact rational $c$, the rigorous modal-perturbation allowance $\delta_{\mathrm{coeff}}$---computed via $\sum_\ell (2\ell+1)(|1-c_{R,\ell}|+|c_{I,\ell}|)\delta_{b,\ell}$ in 1D and degree-wise Cauchy--Schwarz bounds $\sum_\ell \sqrt{(2\ell+1)\sum_m |U_{\ell m}(\hat{u}_0)-c_{\ell m}|^2/\nu_{\ell m}}\,\delta_{b,\ell}$ in 2D---is folded directly into $R_{\mathrm{tot}} = r_{\mathrm{sos}} + \varepsilon_L + \delta_{\mathrm{coeff}}$); (ii) solve an interior-centering SDP maximizing $\lambda_{\min}(G_k)$ at $r = r_{\mathrm{opt}} + \eta$ ($\eta \in \{2\times 10^{-6}, 5\times 10^{-5}\}$); (iii) round $G_k$ to exact rationals and project onto the exact polynomial identity $M - \mathrm{SOS} \equiv 0$ in $\Q[\xi]$ or $\Q[t_x,\xi]$; and (iv) verify strict positive definiteness via exact arbitrary-precision rational $LDL^\top$ ($D_i > 0$). A dedicated read-only verifier (\texttt{verify\_all\_certs\_readonly.py}, importing zero generator modules and executed under \texttt{python -O} with explicit runtime guards) re-checks all 27 archived JSON certificates (20 primary regimes, 6 exact-$\Q$ full-sphere comparators, and the archived Lean endfire certificate) against 80-digit outward-rounded \texttt{mpmath.iv} enclosures plus 2{,}000 feasible random physical arrays per certificate (54{,}000/54{,}000 feasible arrays tested; zero violations).
+
+\section{Pure-Kernel Lean~4.36.0 Formalization}
+\begingroup\sloppy
+\label{sec:lean}
+
+We formalized the finite-mode algebraic core of our theory, pure-kernel polynomial SOS checkers, and four concrete flagship ceiling theorems in Lean~4 (\texttt{v4.36.0} + Mathlib \texttt{v4.36.0}, commit \texttt{fc4f59e577}, where \texttt{Mathlib.Basic.Real.Basic} supersedes \texttt{Mathlib.Data.Real.Basic}; zero \texttt{sorry}, zero \texttt{native\_decide}, zero custom axioms):
+\begin{itemize}
+  \item \texttt{SphericalCapBeamforming.Core}: proves \texttt{dual\_kernel\_df\_ceiling} (the finite-mode algebraic core of Theorem~\ref{thm:dual_kernel}, taking an abstract pointwise residual bound and truncated Parseval lower bound as explicit hypotheses; \texttt{EndToEnd} decomposes that residual bound into the SOS polynomial bound, modal-enclosure perturbation, rounding error, and modal tail hypothesis), \texttt{matrix3\_schur\_bound}, \texttt{ldlt\_quadratic\_nonneg}, \texttt{matrix\_lukacs\_sound}, \texttt{matrix\_putinar\_cap\_sound}, and the termwise and finite-sum Rayleigh ratio inequalities (\texttt{rayleigh\_term\_ratio\_le}, \texttt{rayleigh\_sum\_ratio\_le}) used in Theorem~\ref{thm:rigid_tail}.
+  \item \texttt{SphericalCapBeamforming.KernelVerifier} \& \texttt{PolyKernel}: prove the $3\times 3$ symmetric Gershgorin residual-absorption lemma (\texttt{gershgorin3\_nonneg}), cap coordinate bounds (\texttt{abs\_xi\_le\_one}, \texttt{abs\_tx\_le\_one}), and computable pure-kernel 1D/2D integer polynomial SOS verifiers (\texttt{checkLukacsCert1D\_sound}, \texttt{checkPutinarCert2D\_sound}) over direct factor lists $(D_k, p_{k,0}, p_{k,1}, p_{k,2})$ with $D_k \ge 0$.
+  \item \texttt{SphericalCapBeamforming.QInt} \& \texttt{EndToEnd}: implement kernel-reducible exact rationals \texttt{QInt} (pure \texttt{Int}/\texttt{Nat} with \texttt{Nat.gcd} reduction) and prove \texttt{endToEnd1D\_df\_ceiling} and \texttt{endToEnd2D\_df\_ceiling}, which construct exact Legendre polynomials $P_\ell(z)$ and rational $y$-even harmonics $U_{\ell m}(x,z)$, verify the exact polynomial addition theorem $(2\ell+1)P_\ell(x) = \sum_{m=0}^\ell \frac{U_{\ell m}(1,0)}{\nu_{\ell m}} U_{\ell m}(x,z)$ inside Lean's kernel, bound modal-enclosure perturbations and integer-polynomial rounding errors, and invoke \texttt{Core.dual\_kernel\_df\_ceiling} directly.
+  \item \texttt{SphericalCapBeamforming.FlagshipCerts}: exports four concrete flagship theorems \texttt{flagship\_df\_ceiling\_*} (Table~\ref{tab:lean}) proved directly via \texttt{endToEnd1D\_df\_ceiling} / \texttt{endToEnd2D\_df\_ceiling} and pure kernel \texttt{decide}. Running \texttt{\#print axioms} across all 13 audited theorems in \texttt{AxiomAudit.lean} reports strictly \texttt{[propext, Classical.choice, Quot.sound]}.
+\end{itemize}
+
+\paragraph{Explicit Trust Boundary.}
+The Lean~4 flagship theorems are proved conditional on explicit analytic hypotheses linking the algebraic variables $(d, b_{\mathrm{true}}, P_{\mathrm{diff}}, c_0)$ to continuous acoustics. Four analytic links remain external to the Lean kernel: (i) the Jacobi--Anger physical steering expansion \eqref{eq:steering}; (ii) Parseval's $L^2(S^2)$ integration identity yielding the finite-mode lower bound \texttt{h\_parseval}; (iii) evaluation of real spherical Bessel/Hankel functions $b_\ell(ka)$ and analytic tail decay yielding \texttt{h\_b\_enc} and \texttt{h\_tail} (plus the classical Rayleigh identity, factorial-ratio identification, derivative recurrence, reverse triangle step, double-factorial bound, and infinite sum in Theorem~\ref{thm:rigid_tail}; Lean formalizes the underlying rational termwise and weighted finite-sum ratio inequalities); and (iv) the trigonometric inequality $c_0 \le \cos\theta_0$. A provenance verifier (\texttt{verify\_lean\_provenance.py}, read-only with respect to the Lean and certificate archives, using \texttt{mpmath} 1.3.0 with finite-endpoint guards) parses \texttt{FlagshipCerts.lean} directly, confirms distinct binding of all four \texttt{flagship\_df\_ceiling\_*} theorems to their \texttt{e2e\_check\_*} proofs and certificate scalars, checks links (iii) and (iv) against 80-digit outward-rounded \texttt{mpmath.iv} enclosures (exact binary-mantissa \texttt{Fraction} endpoints), cross-checks all header parameters and dual vectors $(c_R, c_I)$ against the archived JSON certificates, and asserts all published gap and advantage thresholds in exact rational arithmetic.
+\endgroup
+
+\begin{table}[t]
+\centering
+\caption{Four concrete flagship theorems (\texttt{flagship\_df\_ceiling\_*}) invoking \texttt{dual\_kernel\_df\_ceiling} directly inside Lean~4.36.0's pure kernel (zero \texttt{native\_decide}, zero \texttt{sorry}, strictly \texttt{\{propext, Classical.choice, Quot.sound\}}), conditional on explicit analytic hypotheses (with modal enclosures, tail bounds, and cap cosines externally checked in 80-digit \texttt{mpmath.iv} via \texttt{verify\_lean\_provenance.py}, while the continuous Jacobi--Anger expansion and $L^2(S^2)$ Parseval identity remain external mathematical assumptions). Displayed Lean $\DI$ ceilings are rounded strictly upward at the fourth decimal place; physical attainments are rounded downward. (The identifier \texttt{...\_endfire\_bte\_30\_open} denotes the archived 2-mic $30^\circ$-cap endfire benchmark.)}
+\label{tab:lean}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+Lean Theorem Suffix & Physical Regime & Cap $c_0$ & Kernel $\rho$ (up) & Lean $\DF_{\mathrm{UB}}$ & Lean $\DI$ (up) & Best Found (dn) \\
+\midrule
+\texttt{hearing\_aid\_broadside\_30\_open}  & Open, $30^\circ$, $\psi=0^\circ$, $ka=1$, $N=4$, $\gamma_0=1$  & $108253175473/125000000000$ & $4.39\times 10^{-6}$ & $2711/2000$   & $1.3210\text{ dB}$  & $1.2971\text{ dB}$ \\
+\texttt{hearing\_aid\_broadside\_30\_rigid} & Rigid, $30^\circ$, $\psi=0^\circ$, $ka=1$, $N=4$, $\gamma_0=1$ & $108253175473/125000000000$ & $5.32\times 10^{-6}$ & $1686/625$    & $4.3098\text{ dB}$  & $4.2491\text{ dB}$ \\
+\texttt{sphere18\_fullsphere\_open}         & Open, $180^\circ$, $\psi=0^\circ$, $ka=2$, $N=18$, $\gamma_0=4$ & $-1$               & $3.78\times 10^{-5}$ & $166187/10000$& $12.2060\text{ dB}$ & $12.1836\text{ dB}$ \\
+\texttt{hearing\_aid\_endfire\_bte\_30\_open}& Open, $30^\circ$, $\psi=90^\circ$, $ka=1$, $N=2$, $\gamma_0=1$ & $433/500$          & $3.41\times 10^{-6}$ & $17133/5000$  & $5.3487\text{ dB}$  & $5.3472\text{ dB}$ \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\section{Benchmarks, Acoustic Design Laws, and 18-Driver Packing Analysis}
+\label{sec:results}
+
+Table~\ref{tab:bench} reports all 20 primary exact-$\Q$ certificates alongside multi-start Powell-optimized physical $N$-sensor arrays and exact-$\Q$ certified full-sphere ($\theta_0=180^\circ$) ceilings at matching $(\text{baffle}, ka, \kappa = N/\gamma_0)$ (for the 16 partial-cap rows, covered by the 6 distinct exact-$\Q$ full-sphere comparators in the 27-certificate archive since the moment relaxation depends on $(N,\gamma_0)$ solely through $\kappa$, while the 4 full-sphere rows compare against themselves). Rational $\gamma_0 \in \{1, 2, 4\}$ corresponds to $\WNG$ floors of $0.00$, $3.01$, and $6.02\text{ dB}$ (exact rational values $\gamma_0 \in \{1,2,4\}$, rounded in dB).
+
+\begin{table}[t]
+\centering
+\caption{All 20 primary exact-$\Q$ geometry-independent ceilings (zero polynomial residual in $\Q[\xi]$ or $\Q[t_x,\xi]$, strict rational $LDL^\top$, read-only 80-digit \texttt{mpmath.iv} verified, 0/54{,}000 feasible Monte Carlo violations across the 27-certificate archive) compared against optimized physical $N$-sensor arrays and exact-$\Q$ certified full-sphere ceilings ($\theta_0=180^\circ$). All certified $\DI$ ceilings are rounded strictly upward at the fourth decimal place so every displayed upper bound holds strictly; float64 Powell physical attainments are rounded downward, and numerical gaps (dB and \%) are rounded upward. Interval-validated (80-digit \texttt{mpmath.iv}) physical lower bounds are reported for the three flagship $30^\circ$ endfire regimes in Key Findings~1--2.}
+\label{tab:bench}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{lccrrrrcccc}
+\toprule
+Regime & Baffle & $\theta_0$ & $\psi$ & $ka$ & $N$ & $\gamma_0$ & Exact-$\Q$ $\DI$ (up) & Best Found (dn) & Num.\ Gap (dB / \%) & Full-Sph.\ $\DI$ (up) \\
+\midrule
+\multicolumn{11}{l}{\emph{Endfire Partial-Cap Hearing-Aid Regimes ($\psi = 90^\circ$, 2D Matrix-Putinar SOS, $L=8$)}} \\
+\texttt{end\_open\_30\_ka1\_N2\_g1}  & Open  & $30^\circ$ & $90^\circ$ & 1 & 2 & 1 & \textbf{5.3483} & 5.3472 & \textbf{0.0010 / 0.03\%} & 7.4652 \\
+\texttt{end\_open\_30\_ka1\_N4\_g1}  & Open  & $30^\circ$ & $90^\circ$ & 1 & 4 & 1 & 6.2734 & 6.0550 & 0.2184 / 5.16\% & 8.8456 \\
+\texttt{end\_open\_30\_ka2\_N4\_g1}  & Open  & $30^\circ$ & $90^\circ$ & 2 & 4 & 1 & \textbf{8.3833} & 8.3667 & \textbf{0.0166 / 0.39\%} & 12.0690 \\
+\texttt{end\_open\_60\_ka1\_N4\_g1}  & Open  & $60^\circ$ & $90^\circ$ & 1 & 4 & 1 & \textbf{7.9572} & 7.9555 & \textbf{0.0016 / 0.04\%} & 8.8456 \\
+\texttt{end\_open\_60\_ka2\_N8\_g2}  & Open  & $60^\circ$ & $90^\circ$ & 2 & 8 & 2 & 10.2733 & 10.1888 & 0.0844 / 1.97\% & 12.0690 \\
+\texttt{end\_rigid\_30\_ka1\_N2\_g1} & Rigid & $30^\circ$ & $90^\circ$ & 1 & 2 & 1 & 6.0734 & 5.5077 & 0.5657 / 13.92\% & 9.1768 \\
+\texttt{end\_rigid\_30\_ka1\_N4\_g1} & Rigid & $30^\circ$ & $90^\circ$ & 1 & 4 & 1 & \textbf{6.9551} & 6.9385 & \textbf{0.0165 / 0.39\%} & 9.9409 \\
+\texttt{end\_rigid\_60\_ka2\_N8\_g2} & Rigid & $60^\circ$ & $90^\circ$ & 2 & 8 & 2 & 11.1939 & 10.9336 & 0.2602 / 6.18\% & 13.2908 \\
+\midrule
+\multicolumn{11}{l}{\emph{Broadside Partial-Cap Hearing-Aid Regimes ($\psi = 0^\circ$, 1D Matrix-Luk\'acs SOS, $L\in\{10,12\}$)}} \\
+\texttt{open\_30\_ka1\_N2\_g1}       & Open  & $30^\circ$ & $0^\circ$  & 1 & 2 & 1 & 0.8562 & 0.5932 & 0.2629 / 6.24\% & 7.4652 \\
+\texttt{open\_30\_ka1\_N4\_g1}       & Open  & $30^\circ$ & $0^\circ$  & 1 & 4 & 1 & \textbf{1.3208} & 1.2971 & \textbf{0.0237 / 0.55\%} & 8.8456 \\
+\texttt{open\_30\_ka2\_N4\_g1}       & Open  & $30^\circ$ & $0^\circ$  & 2 & 4 & 1 & 3.5250 & 3.4302 & 0.0947 / 2.21\% & 12.0690 \\
+\texttt{open\_60\_ka1\_N4\_g1}       & Open  & $60^\circ$ & $0^\circ$  & 1 & 4 & 1 & 5.0825 & 4.9036 & 0.1789 / 4.21\% & 8.8456 \\
+\texttt{open\_60\_ka2\_N8\_g2}       & Open  & $60^\circ$ & $0^\circ$  & 2 & 8 & 2 & \textbf{8.3726} & 8.3479 & \textbf{0.0247 / 0.57\%} & 12.0690 \\
+\texttt{open\_90\_ka2\_N8\_g2}       & Open  & $90^\circ$ & $0^\circ$  & 2 & 8 & 2 & 10.9323 & 10.7360 & 0.1963 / 4.63\% & 12.0690 \\
+\texttt{rigid\_30\_ka1\_N4\_g1}      & Rigid & $30^\circ$ & $0^\circ$  & 1 & 4 & 1 & \textbf{4.3097} & 4.2491 & \textbf{0.0606 / 1.41\%} & 9.9409 \\
+\texttt{rigid\_60\_ka2\_N8\_g2}      & Rigid & $60^\circ$ & $0^\circ$  & 2 & 8 & 2 & 10.4827 & 10.3507 & 0.1319 / 3.09\% & 13.2908 \\
+\midrule
+\multicolumn{11}{l}{\emph{18-Driver Full-Sphere Loudspeaker Enclosures ($\theta_0 = 180^\circ$, $N=18$, $\gamma_0=4$, $L\in\{10,12,16\}$)}} \\
+\texttt{open\_180\_ka1\_N18\_g4}     & Open  & $180^\circ$ & $0^\circ$ & 1 & 18 & 4 & \textbf{9.0083} & 9.0007 & \textbf{0.0075 / 0.18\%} & 9.0083 \\
+\texttt{open\_180\_ka2\_N18\_g4}     & Open  & $180^\circ$ & $0^\circ$ & 2 & 18 & 4 & \textbf{12.2051} & 12.1836 & \textbf{0.0215 / 0.50\%} & 12.2051 \\
+\texttt{open\_180\_ka4\_N18\_g4}     & Open  & $180^\circ$ & $0^\circ$ & 4 & 18 & 4 & 16.4446 & 16.0902 & 0.3544 / 8.51\% & 16.4446 \\
+\texttt{rigid\_180\_ka2\_N18\_g4}    & Rigid & $180^\circ$ & $0^\circ$ & 2 & 18 & 4 & \textbf{13.3947} & 13.3781 & \textbf{0.0165 / 0.39\%} & 13.3947 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\paragraph{Key Acoustic Findings.}
+\begin{enumerate}
+  \item \textbf{Near-Exact Global Optimality ($\le 0.0011\text{ dB}$ / $0.025\%$ Validated Gap) of Open-Sphere 2-Mic Endfire Placement:} On an open sphere $S^2(30^\circ)$ at $ka=1$, $N=2$, $\WNG \ge 0\text{ dB}$ ($\gamma_0=1$), placing two microphones at strictly interior points diametrically opposite in azimuth ($\theta = 0.523581\text{ rad} \approx 29.999^\circ$, $\phi \in \{0,\pi\}$) is validated in 80-digit \texttt{mpmath.iv} to attain $\DI \ge 5.34717\text{ dB}$ ($\WNG \ge 1$). Against this common validated lower bound, the gap is $\le 0.0011\text{ dB}$ ($0.025\%$) to our exact-$\Q$ global ceiling ($\le 5.3483\text{ dB}$) and $\le 0.0015\text{ dB}$ to our Lean-4 verified ceiling ($10\log_{10}(17133/5000) \le 5.3487\text{ dB}$). (At the exact rim $\theta = 30^\circ$, floating-point evaluation reaches $5.3472\text{ dB}$, numerical gap $\le 0.0010\text{ dB}$ / $0.03\%$.)
+  \item \textbf{Provable Endfire-over-Broadside Aperture Law (Figure~\ref{fig:curves}(a)):} On a shallow cap ($\theta_0=30^\circ$, $ka=1$, $N=4$, $\gamma_0=1$), the cap's axial depth $a(1-\cos 30^\circ) \approx 0.134a$ is $7.46\times$ smaller than its transverse chord $2a\sin 30^\circ = a$. Every broadside placement is globally capped at $\le 1.3208\text{ dB}$ (open; Lean~4: $\le 1.3210\text{ dB}$) and $\le 4.3097\text{ dB}$ (rigid head; Lean~4: $\le 4.3098\text{ dB}$), whereas concrete 4-microphone strictly interior near-rim arrays ($\theta = 0.523581\text{ rad} \approx 29.999^\circ$) evaluated in 80-digit \texttt{mpmath.iv} (\texttt{verify\_lean\_provenance.py}) attain $\ge 6.0549\text{ dB}$ (open, $\WNG \ge 1$) and $\ge 6.9384\text{ dB}$ (rigid head, $\WNG \ge 1$). Subtracting the certified broadside ceilings from these validated physical endfire lower bounds proves an endfire-over-broadside advantage of at least $+4.73\text{ dB}$ (open; exact validated margin $\ge +4.7341\text{ dB}$ vs.\ Exact-$\Q$, $\ge +4.7339\text{ dB}$ vs.\ Lean~4) and at least $+2.628\text{ dB}$ (rigid head; exact validated margin $\ge +2.6288\text{ dB}$ vs.\ Exact-$\Q$, $\ge +2.6286\text{ dB}$ vs.\ Lean~4).
+  \item \textbf{Exact-$\Q$ Certified Tightening Over Full-Sphere Bounds:} For $\theta_0=30^\circ$, $ka=2$, $N=4$, $\gamma_0=1$ (broadside), our exact-$\Q$ cap ceiling ($\le 3.5250\text{ dB}$) tightens the exact-$\Q$ full-sphere ceiling ($\le 12.0690\text{ dB}$) by $8.54\text{ dB}$ (a $7.15\times$ linear reduction---and also beats the classical free-field $N^2 = 12.04\text{ dB}$ limit by $8.51\text{ dB}$) while lying within $0.0947\text{ dB}$ of an actual 4-microphone array.
+  \item \textbf{18-Driver Loudspeakers \& Isotropic Tammes Packing:} For $N=18$ drivers on $S^2$ at $\gamma_0=4$ ($6.02\text{ dB}$ $\WNG$), an unconstrained single-axis array closely approaches our exact-$\Q$ ceilings (gaps $\le 0.0075\text{ dB}$ at open $ka=1$, $\le 0.0215\text{ dB}$ at open $ka=2$, $\le 0.0165\text{ dB}$ at rigid $ka=2$, and $\le 0.3544\text{ dB}$ at open $ka=4$). Evaluating an approximately isotropic, near-Tammes 18-point spherical packing (minimum pairwise angle $49.42^\circ$, near the $49.5567^\circ$ Tarnai--G\'asp\'ar configuration \cite{tarnai1983}) across 100 uniform 3D steering directions gives the following (min / $10\log_{10}(\mathrm{mean}\,\DF)$ / max) $\DI$:
+  \begin{itemize}
+    \item Open $ka=1$ (ceiling $\le 9.0083\text{ dB}$): $8.188$ / $8.227$ / $8.272\text{ dB}$ (mean loss $0.78\text{ dB}$);
+    \item Open $ka=2$ (ceiling $\le 12.2051\text{ dB}$): $11.788$ / $11.855$ / $12.064\text{ dB}$ (mean loss $0.35\text{ dB}$, sampled worst-case $\le 0.42\text{ dB}$);
+    \item Rigid $ka=2$ (ceiling $\le 13.3947\text{ dB}$): $12.142$ / $12.489$ / $13.168\text{ dB}$ (mean loss $0.91\text{ dB}$, sampled worst-case $\le 1.26\text{ dB}$);
+    \item Open $ka=4$ (ceiling $\le 16.4446\text{ dB}$): $12.202$ / $12.554$ / $13.388\text{ dB}$ (mean loss $3.89\text{ dB}$, sampled worst-case $\le 4.25\text{ dB}$).
+  \end{itemize}
+  Thus this approximately isotropic 18-driver layout incurs only $0.35\text{ dB}$ mean loss at open $ka=2$ (and $0.91\text{ dB}$ on a rigid enclosure), whereas at $ka=4$ (above the modal-order heuristic $ka \approx \sqrt{18}-1 \approx 3.24$, consistent with spatial aliasing) the 100-direction sampled mean trails the single-axis ceiling by $3.89\text{ dB}$.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\linewidth, height=5.8cm,
+  xlabel={Spherical-cap half-angle $\theta_0$ (deg)},
+  ylabel={Numerical SDP $\DI_{\max}$ ceiling (dB)},
+  xmin=10, xmax=185, ymin=0, ymax=10.8,
+  xtick={15,30,60,90,120,150,180},
+  grid=both, grid style={gray!20},
+  legend pos=south east, legend style={font=\scriptsize, cells={anchor=west}},
+  title={\footnotesize (a) Aperture Scaling ($N=4, ka=1, \gamma_0=1$)}
+]
+\addplot[thick, blue!75!black, mark=o, mark size=1.8pt] coordinates {
+  (15,0.3271) (30,1.3208) (45,2.9843) (60,5.0824) (75,6.4016) (90,6.8812) (120,7.9234) (150,8.6492) (180,8.8455)
+};
+\addlegendentry{Open, Broadside ($\psi=0^\circ$)}
+\addplot[thick, cyan!70!black, dashed, mark=square, mark size=1.8pt] coordinates {
+  (15,2.8830) (30,4.3096) (45,6.3129) (60,7.2192) (75,7.6028) (90,8.1660) (120,9.3872) (150,9.7874) (180,9.9408)
+};
+\addlegendentry{Rigid, Broadside ($\psi=0^\circ$)}
+\addplot[thick, red!75!black, mark=triangle*, mark size=2pt] coordinates {
+  (15,4.5594) (30,6.2723) (45,7.2213) (60,7.9560) (75,8.3282) (90,8.5664) (120,8.8355) (150,8.8455) (180,8.8455)
+};
+\addlegendentry{Open, Endfire ($\psi=90^\circ$)}
+\addplot[thick, orange!85!black, densely dashed, mark=diamond*, mark size=2pt] coordinates {
+  (15,5.6200) (30,6.9539) (45,8.2556) (60,8.7858) (75,9.1989) (90,9.5597) (120,9.9302) (150,9.9408) (180,9.9408)
+};
+\addlegendentry{Rigid, Endfire ($\psi=90^\circ$)}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.48\textwidth}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\linewidth, height=5.8cm,
+  xlabel={White-Noise Gain floor $\gamma_0$ (dB)},
+  ylabel={Numerical SDP $\DI_{\max}$ ceiling (dB)},
+  xmin=-11, xmax=6, ymin=0, ymax=9.8,
+  xtick={-10,-6,-3,0,3,5},
+  grid=both, grid style={gray!20},
+  legend pos=south west, legend style={font=\scriptsize, cells={anchor=west}},
+  title={\footnotesize (b) DF--WNG Upper Envelope ($30^\circ$, $N=4, ka=1$)}
+]
+\addplot[thick, blue!75!black, mark=o, mark size=1.8pt] coordinates {
+  (-10,4.4249) (-6,2.7670) (-3,1.9251) (0,1.3208) (3,0.8576) (5,0.5683)
+};
+\addlegendentry{Open, Broadside ($\psi=0^\circ$)}
+\addplot[thick, red!75!black, mark=triangle*, mark size=2pt] coordinates {
+  (-10,8.5810) (-6,7.6811) (-3,6.9745) (0,6.2723) (3,5.3530) (5,3.6139)
+};
+\addlegendentry{Open, Endfire ($\psi=90^\circ$)}
+\addplot[thick, orange!85!black, densely dashed, mark=diamond*, mark size=2pt] coordinates {
+  (-10,8.9201) (-6,8.4795) (-3,7.7770) (0,6.9539) (3,6.0759) (5,5.3321)
+};
+\addlegendentry{Rigid Head, Endfire ($\psi=90^\circ$)}
+\end{axis}
+\end{tikzpicture}
+\end{minipage}
+\caption{Numerical SDP ceilings on spherical caps $S^2(\theta_0)$ (floating-point interior-point sweeps agreeing with all overlapping exact-$\Q$ verified configurations in Table~\ref{tab:bench} within $\le 0.002\text{ dB}$). (a) Aperture scaling from compact $15^\circ$ caps to full $180^\circ$ spheres shows an endfire-over-broadside ceiling separation of $+4.23$ to $+4.95\text{ dB}$ at the plotted open-cap angles $\theta_0 \in \{15^\circ, 30^\circ\}$ (reaching $+5.11\text{ dB}$ at intermediate $\theta_0 = 22^\circ$) and $+1.94$ to $+2.74\text{ dB}$ at the plotted rigid-head angles $\theta_0 \in \{15^\circ, 30^\circ, 45^\circ\}$ (with validated physical endfire attainment proving $\ge +4.73\text{ dB}$ open and $\ge +2.628\text{ dB}$ rigid at $\theta_0=30^\circ$). (b) Global DF--WNG relaxation upper envelope on $S^2(30^\circ)$ quantifying the robustness cost of superdirectivity across open and rigid-head scattering.}
+\label{fig:curves}
+\end{figure}
+
+\section{Scope, Limitations, and Future Work}
+\label{sec:limits}
+
+Three transparent caveats govern our bounds:
+\begin{enumerate}
+  \item \textbf{Finite-$N$ vs.\ $\kappa = N/\gamma_0$ Scaling:} Because \eqref{eq:schur} relaxes discrete $1/N$-atomic measures to arbitrary probability measures $\nu \in \mathcal{P}(K)$, the bound depends on $(N,\gamma_0)$ solely via $\kappa = N/\gamma_0$. When $N$ is very small and an optimal measure may require more than $N$ support points or non-uniform weights (for instance, rigid-sphere endfire at $N=2$, where the best found physical array trails the ceiling by $0.5657\text{ dB}$), finite-$N$ rank constraints could tighten the ceiling further.
+  \item \textbf{External Analytic Hypotheses in Lean~4:} Our Lean~4.36.0 development formally verifies four concrete flagship DF ceilings directly through \texttt{dual\_kernel\_df\_ceiling} inside the Lean kernel, including exact Legendre and $y$-even harmonics, the polynomial addition theorem, matrix-SOS/Gershgorin soundness, and the Rayleigh ratio inequalities of Theorem~\ref{thm:rigid_tail}. Formalizing the continuous Jacobi--Anger model, $L^2(S^2)$ Parseval integration, real Bessel/Hankel evaluations $b_\ell(ka)$, and trigonometric cap cosines inside Mathlib remains future work; here the modal enclosures, tail bounds, and cap cosines are externally verified via 80-digit outward-rounded \texttt{mpmath.iv} and checked against \texttt{FlagshipCerts.lean} by \texttt{verify\_lean\_provenance.py}.
+  \item \textbf{Minimum Transducer Separation:} Our relaxation permits coincident sensors. Incorporating physical housing-diameter constraints ($\hat{r}_i\cdot\hat{r}_j \le \cos\psi_{\min}$, coupling spherical packing bounds directly to acoustic beamforming) is a natural next step via pairwise lifting.
+\end{enumerate}
+
+\begin{thebibliography}{10}
+\bibitem{cox1987} H.~Cox, R.~M.~Zeskind, and M.~M.~Owen, ``Robust adaptive beamforming,'' \emph{IEEE Trans.\ Acoust., Speech, Signal Process.}, vol.~35, no.~10, pp.~1365--1376, 1987.
+\bibitem{elko2004} G.~W.~Elko and J.~Meyer, ``Microphone arrays,'' in \emph{Springer Handbook of Speech Processing}, Springer, 2008.
+\bibitem{rafaely2019} B.~Rafaely, \emph{Fundamentals of Spherical Array Processing}, 2nd ed., Springer, 2019.
+\bibitem{benesty2018} J.~Benesty, I.~Cohen, and J.~Chen, \emph{Fundamentals of Signal Enhancement and Array Signal Processing}, Wiley, 2018.
+\bibitem{yan2011} S.~Yan, H.~Sun, U.~P.~Svensson, X.~Ma, and J.~M.~Hovem, ``Optimal modal beamforming for spherical microphone arrays,'' \emph{IEEE Trans.\ Audio, Speech, Lang.\ Process.}, vol.~19, no.~2, pp.~361--371, 2011.
+\bibitem{gustafsson2015} M.~Gustafsson, D.~Tayli, and M.~Cismasu, ``Physical bounds of antennas,'' in \emph{Handbook of Antenna Technologies}, Springer, 2015.
+\bibitem{gustafsson2020} M.~Gustafsson, K.~Schab, L.~Jelinek, and M.~Capek, ``Upper bounds on absorption and scattering,'' \emph{New J.\ Phys.}, vol.~22, 073013, 2020.
+\bibitem{tarnai1983} T.~Tarnai and Zs.~G\'asp\'ar, ``Improved packing of equal circles on a sphere and rigidity of its graph,'' \emph{Math.\ Proc.\ Cambridge Philos.\ Soc.}, vol.~93, pp.~191--218, 1983.
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,19 @@
+name = "spherical_cap_beamforming"
+version = "1.0.0"
+description = "Machine-checked Lean 4.36.0 geometry-independent SDP upper bounds for spherical-cap acoustic beamforming directivity under white-noise-gain constraints"
+license = "MIT"
+defaultTargets = ["SphericalCapBeamforming"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+relaxedAutoImplicit = false
+maxSynthPendingDepth = 3
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "SphericalCapBeamforming"

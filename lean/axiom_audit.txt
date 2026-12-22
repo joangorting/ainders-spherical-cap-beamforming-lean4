@@ -1,0 +1,21 @@
+'SphericalCapBeamforming.dual_kernel_df_ceiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.matrix_lukacs_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.matrix_putinar_cap_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.rayleigh_term_ratio_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.rayleigh_sum_ratio_le' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.checkLukacsCert1D_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.checkPutinarCert2D_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.endToEnd1D_df_ceiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.endToEnd2D_df_ceiling' depends on axioms: [propext, Classical.choice, Quot.sound]
+'SphericalCapBeamforming.flagship_df_ceiling_hearing_aid_broadside_30_open' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SphericalCapBeamforming.flagship_df_ceiling_hearing_aid_broadside_30_rigid' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SphericalCapBeamforming.flagship_df_ceiling_sphere18_fullsphere_open' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
+'SphericalCapBeamforming.flagship_df_ceiling_hearing_aid_endfire_bte_30_open' depends on axioms: [propext,
+ Classical.choice,
+ Quot.sound]
