@@ -77,3 +77,7 @@ shasum -a 256 spherical_cap_beamforming_ceiling.pdf
 
 - **Repository, Software, Scripts, Exact-$\mathbb{Q}$ Witness Data, and Lean 4 Formalization:** [MIT License](LICENSE) (Copyright © 2026 Anders Houlberg).
 - **Manuscript Text & Tables (`paper/spherical_cap_beamforming_ceiling.pdf`, `paper/spherical_cap_beamforming_ceiling.tex`):** CC BY 4.0.
+
+## AI-Assisted Research & Verification Disclosure
+
+This work was conducted by **Anders Houlberg** (Research Lead, Ainders Math Lab, Copenhagen, Denmark) using Ainders Math Lab's AI-assisted mathematical research and formal-verification workflow, covering literature analysis, search-heuristic engineering, formalization, code synthesis, and independent multi-model adversarial review. Every mathematical claim and certificate in this repository is independently machine-checked by formal proof kernels and/or deterministic external verifiers, and the human author takes full responsibility for the release.
